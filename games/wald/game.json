@@ -1,0 +1,33 @@
+{
+  "name": "Elderwild",
+  "description": "Erkunde uralte Wälder und folge den Spuren der Waldgeister.",
+  "cover": "cover.webp",
+  "focus": 35,
+  "sort": 20,
+  "enabled": true,
+  "demo": true,
+  "servers": [
+    {
+      "name": "Mooslicht",
+      "running": true,
+      "players": 6,
+      "slots": 12,
+      "cpu": 13,
+      "ram": 4.2,
+      "disk": 42,
+      "net": 26,
+      "minutes": 721
+    },
+    {
+      "name": "Nebelwald",
+      "running": false,
+      "players": 0,
+      "slots": 16,
+      "cpu": 7,
+      "ram": 2.3,
+      "disk": 25,
+      "net": 8,
+      "minutes": 0
+    }
+  ]
+}

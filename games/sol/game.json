@@ -1,0 +1,44 @@
+{
+  "name": "Sol Drift",
+  "description": "Errichte deine Kolonie in der roten Wüste von Solara.",
+  "cover": "cover.webp",
+  "focus": 32,
+  "sort": 10,
+  "enabled": true,
+  "demo": true,
+  "servers": [
+    {
+      "name": "Roter Horizont",
+      "running": true,
+      "players": 4,
+      "slots": 16,
+      "cpu": 16,
+      "ram": 5.2,
+      "disk": 68,
+      "net": 35,
+      "minutes": 1620
+    },
+    {
+      "name": "Basis Nord",
+      "running": true,
+      "players": 8,
+      "slots": 24,
+      "cpu": 21,
+      "ram": 6.1,
+      "disk": 54,
+      "net": 49,
+      "minutes": 330
+    },
+    {
+      "name": "Außenposten",
+      "running": false,
+      "players": 0,
+      "slots": 12,
+      "cpu": 10,
+      "ram": 3,
+      "disk": 28,
+      "net": 12,
+      "minutes": 0
+    }
+  ]
+}

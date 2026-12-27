@@ -1,0 +1,31 @@
+{
+  "name": "Testserver",
+  "description": "Ein winziger Webserver. Er zeigt, dass NodeDeck echte Container starten kann.",
+  "cover": "cover.svg",
+  "focus": 50,
+  "sort": 90,
+  "enabled": false,
+  "demo": false,
+  "docker": {
+    "image": "traefik/whoami:v1.11.0",
+    "ports": [
+      {
+        "container": 80,
+        "protocol": "tcp"
+      }
+    ],
+    "volumes": {},
+    "env": {},
+    "memory_mb": 128,
+    "cpus": 0.5,
+    "stop_timeout": 10
+  },
+  "servers": [
+    {
+      "name": "Testserver 1",
+      "ports": [
+        28080
+      ]
+    }
+  ]
+}

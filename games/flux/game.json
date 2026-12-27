@@ -1,0 +1,22 @@
+{
+  "name": "Velo Rush",
+  "description": "Fahre durch die nächtlichen Straßenschluchten von Nova City.",
+  "cover": "cover.webp",
+  "focus": 54,
+  "sort": 30,
+  "enabled": true,
+  "demo": true,
+  "servers": [
+    {
+      "name": "Mitternachtscup",
+      "running": false,
+      "players": 0,
+      "slots": 20,
+      "cpu": 12,
+      "ram": 3.8,
+      "disk": 31,
+      "net": 42,
+      "minutes": 0
+    }
+  ]
+}

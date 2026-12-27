@@ -1,0 +1,80 @@
+name: nodedeck
+
+services:
+  web:
+    build: .
+    image: nodedeck:latest
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: nodedeck
+      DB_USER: nodedeck
+      DB_PASSWORD: ${DB_PASSWORD:?Bitte zuerst ./setup.sh ausführen}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Bitte zuerst ./setup.sh ausführen}
+    volumes:
+      - ./games:/games:ro
+    networks: [default, intern]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/health') === 'ok' ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Nur dieser Dienst darf Docker steuern. Er hat keinen offenen Port und
+  # startet ausschließlich, was unter games/ als Vorlage liegt.
+  agent:
+    build: .
+    image: nodedeck:latest
+    command: ["php", "/app/bin/agent.php"]
+    init: true
+    stop_signal: SIGTERM
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: nodedeck
+      DB_USER: nodedeck
+      DB_PASSWORD: ${DB_PASSWORD:?Bitte zuerst ./setup.sh ausführen}
+    volumes:
+      - ./games:/games:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [intern]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: nodedeck
+      MARIADB_USER: nodedeck
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Bitte zuerst ./setup.sh ausführen}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    networks: [intern]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+networks:
+  intern:
+    internal: true
+
+volumes:
+  db:
