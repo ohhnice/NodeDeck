@@ -83,6 +83,12 @@ docker compose logs -f web agent
 docker compose exec db sh -c 'mariadb-dump -unodedeck -p"$MARIADB_PASSWORD" nodedeck' > nodedeck.sql
 ```
 
+## Fertiges Image
+
+GitHub Actions baut bei jedem Push auf `main` das Image `ghcr.io/ohhnice/nodedeck` (Tags `main` und `sha-…`). Eine Version entsteht mit einem Git-Tag, zum Beispiel über **Releases → Draft a new release** mit dem Tag `v0.2.0`. Daraus wird das Image `ghcr.io/ohhnice/nodedeck:0.2.0`.
+
+Die Vorlagen aus `games/` stecken im Image. Docker Compose legt den Ordner `./games` darüber, dort gelten Änderungen wie bisher nach `docker compose restart web`.
+
 ## Sicherheit
 
 - Der Agent hat über den Docker-Socket praktisch Root-Rechte auf dem Host. Am besten läuft NodeDeck in einer eigenen VM.
