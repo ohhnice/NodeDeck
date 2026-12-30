@@ -1,13 +1,14 @@
 'use strict';
 
 // ZUSTAND – kommt vollständig vom Server
-let games=[],host=null,user='';
+let games=[],host=null,user='',power={status:'unset'};
 let page='login',currentId,loggedIn=false;
 const resources=['cpu','ram','disk','net'];
 const names=['CPU','RAM','Speicher','Netzwerk'];
 const units=[' %',' GB',' GB',' Mbit/s'];
 const labels={online:'Online',starting:'Startet',stopping:'Stoppt',offline:'Offline'};
 const rank={online:0,starting:1,stopping:2,offline:3};
+const powerLabels={online:'Läuft',starting:'Startet',stopping:'Fährt herunter',offline:'Aus'};
 
 const visible=()=>games.filter(g=>g.enabled);
 const current=()=>games.find(g=>g.id===currentId);
@@ -40,7 +41,7 @@ async function api(path,body){
 }
 function accept(data){
  const before=new Map(games.flatMap(g=>g.servers).map(s=>[s.id,s.status]));
- ({games,host,user}=data);
+ ({games,host,user,power}=data);
  const changed=games.flatMap(g=>g.servers).filter(s=>before.has(s.id)&&before.get(s.id)!==s.status);
  if(changed.length)document.querySelector('#live').textContent=changed.map(s=>s.name+': '+labels[s.status]).join(', ');
 }
@@ -69,7 +70,7 @@ function notice(text,brief=false){
  if(brief)noticeTimer=setTimeout(()=>{delete box.dataset.brief;notice('')},6000);
 }
 function leave(){
- loggedIn=false;games=[];host=null;user='';
+ loggedIn=false;games=[];host=null;user='';power={status:'unset'};
  if(dialog.open)dialog.close();
  go('login',undefined,'replaceState');
 }
@@ -103,6 +104,16 @@ function ask(s,action){
  dialog.showModal();
 }
 
+function askPower(action){
+ const run=()=>update('power/'+action,{});
+ if(action!=='shutdown')return run();
+ pending=run;
+ dialog.querySelector('h2').textContent='Gameserver-Rechner herunterfahren?';
+ dialog.querySelector('p').textContent='Alle Gameserver darauf werden beendet. Danach schaltet Home Assistant die Steckdose ab, starten kannst du ihn hier wieder.';
+ dialog.querySelector('[data-answer=yes]').textContent='Herunterfahren';
+ dialog.showModal();
+}
+
 // DARSTELLUNG
 const app=document.querySelector('#app');
 // Alle Namen und Texte laufen hier durch, damit eingegebenes HTML nie ausgeführt wird
@@ -117,6 +128,7 @@ const paths={
  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
  rack:'M3 3h18v7H3z M3 14h18v7H3z M7 6.5h1M7 17.5h1',
  start:'M6 4v16l13-8Z',stop:'M5 5h14v14H5Z',restart:'M3 4v6h6M3 10a9 9 0 1 1 1 7',
+ power:'M12 2v9 M6.3 5.7a8 8 0 1 0 11.4 0',copy:'M8 8h12v12H8z M4 16V4h12',
  cpu:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
  ram:'M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M6 17v2m6-2v2m6-2v2',
  disk:'M2 14l4-10h12l4 10v6H2zM2 14h20m-5 3h1',
@@ -175,15 +187,35 @@ function hostView(){
  const usage=servers=>metrics(names,sum(servers).map(fmt));
  const values=host?[host.cpu,host.ram,host.disk,host.net]:[null,null,null,null];
  const capacity=host?[100,host.ram_total,host.disk_total,null]:[null,null,null,null];
- return `<header><h1>Übersicht</h1></header><h2 class="section">Auslastung des Hosts</h2>${host?'':'<p class="error">Der Agent meldet sich nicht. Echte Server lassen sich gerade nicht steuern.</p>'}<div class="host">${values.map((v,i)=>`<div class="box meter"><div class="row">${icon(resources[i])}${names[i]}</div><b>${fmt(v,i)}</b>${i===3?'':`<div class="bar"><i style="width:${capacity[i]?Math.min(100,100*v/capacity[i]).toFixed(1):0}%"></i></div>`}<small>${i===3?'alle Gameserver':capacity[i]?'von '+fmt(capacity[i],i===1?2:i):'–'}</small></div>`).join('')}</div>
+ return `<header><h1>Übersicht</h1></header>${powerBox()}<h2 class="section">Auslastung des Hosts</h2>${host?'':'<p class="error">Der Agent meldet sich nicht. Echte Server lassen sich gerade nicht steuern.</p>'}<div class="host">${values.map((v,i)=>`<div class="box meter"><div class="row">${icon(resources[i])}${names[i]}</div><b>${fmt(v,i)}</b>${i===3?'':`<div class="bar"><i style="width:${capacity[i]?Math.min(100,100*v/capacity[i]).toFixed(1):0}%"></i></div>`}<small>${i===3?'alle Gameserver':capacity[i]?'von '+fmt(capacity[i],i===1?2:i):'–'}</small></div>`).join('')}</div>
  ${list.some(g=>g.demo)?'<p>Beispielspiele sind simuliert und zählen hier nicht mit.</p>':''}
  <h2 class="section">Laufende Server</h2><div class="stack">${list.map(g=>`<article class="box" data-key="${esc(g.id)}"><div class="between">${gameTitle(g)}<small>${g.demo?'Demo · ':''}Gesamt</small></div>${usage(running(g))}${running(g).map(s=>`<div class="line" data-key="${s.id}"><div class="between"><b>${esc(s.name)}</b>${tag(s.status)}</div>${usage([s])}</div>`).join('')}</article>`).join('')||'<div class="box muted">Derzeit läuft kein Server.</div>'}</div>`;
+}
+function powerBox(){
+ const p=power;
+ if(p.status==='unset')return `<h2 class="section">Gameserver-Rechner</h2><div class="box muted between">Noch nicht eingerichtet.<button class="ghost" data-page="settings">${icon('settings')}Einrichten</button></div>`;
+ const actions={offline:p.webhook?['start']:[],online:['shutdown'],starting:[],stopping:[]}[p.status];
+ return `<h2 class="section">Gameserver-Rechner</h2><article class="box" data-key="power"><div class="between"><h3>${esc(p.host)}</h3><span class="tag ${p.status}">${powerLabels[p.status]}</span></div>
+ ${p.error?`<p class="error">${esc(p.error)}</p>`:''}${p.status==='offline'&&!p.webhook?'<p>Zum Starten fehlt in den Einstellungen die Webhook-Adresse.</p>':''}
+ ${actions.length?`<div class="actions">${actions.map(a=>`<button data-power="${a}">${icon(a==='start'?'start':'power')}${a==='start'?'Starten':'Herunterfahren'}</button>`).join('')}</div>`:''}</article>`;
+}
+function powerSettings(){
+ const p=power,input=(name,label,ic,value,extra='')=>`<label>${label}<span class="field">${icon(ic)}<input name="${name}" value="${esc(value)}" ${extra}></span></label>`;
+ return `<h2 class="section">Gameserver-Rechner</h2><div class="box"><div class="profile"><form data-form="power">
+ ${input('host','Rechner (Name oder IP)','rack',p.host,'placeholder="192.168.178.92" autocapitalize="none" spellcheck="false"')}
+ ${input('port','SSH-Port','net',p.port||22,'inputmode="numeric" pattern="[0-9]*" required')}
+ ${input('user','SSH-Benutzer','user',p.user,'placeholder="nodedeck" autocapitalize="none" spellcheck="false"')}
+ ${input('webhook','Webhook zum Starten (z. B. Home Assistant)','start',p.webhook,'type="url" placeholder="http://192.168.178.10:8123/api/webhook/…" spellcheck="false"')}
+ <button class="ghost">${icon('settings')}Speichern</button></form><p role="status">${esc(powerResult)}</p></div>
+ ${p.authorized?`<div class="line"><b>Schlüssel für den Rechner</b><p>Diese Zeile gehört auf dem Rechner in <code>~/.ssh/authorized_keys</code> des SSH-Benutzers. Der Schlüssel darf damit nur herunterfahren.</p><div class="key" id="power-key">${esc(p.authorized)}</div><div class="actions"><button data-power="copy">${icon('copy')}${Date.now()-copiedAt<2000?'Kopiert':'Kopieren'}</button></div></div>`:''}
+ ${p.fingerprint?`<div class="line"><b>Host-Schlüssel des Rechners</b><p>Beim ersten Herunterfahren übernommen: <code>${esc(p.fingerprint)}</code></p><div class="actions"><button data-power="hostkey">${icon('restart')}Zurücksetzen</button></div></div>`:''}
+ </div><p>Zum Einschalten ruft NodeDeck den Webhook auf, zum Beispiel eine Home-Assistant-Automation, die die Steckdose des Rechners einschaltet.</p>`;
 }
 function settings(){
  const field=(name,label,auto)=>`<label>${label}<span class="field">${icon('lock')}<input type="password" name="${name}" autocomplete="${auto}" required></span></label>`;
  return `<h1>Einstellungen</h1><h2 class="section">Spiele auswählen</h2><div class="box">${games.map(g=>`<div class="line between" data-key="${esc(g.id)}">${gameTitle(g)}${toggle(g.id,g.enabled,g.name+' hosten')}</div>`).join('')}</div><p>Aktivierte Spiele werden gehostet und auf der Startseite angezeigt.</p>
  <h2 class="section">Profil</h2><div class="box"><div class="profile"><label>Benutzername<span class="field">${icon('user')}<input disabled value="${esc(user)}"></span></label>
- <form data-form="password">${field('current','Aktuelles Passwort','current-password')}${field('new','Neues Passwort (mindestens 10 Zeichen)','new-password')}${field('repeat','Neues Passwort wiederholen','new-password')}<button class="ghost">${icon('lock')}Passwort ändern</button></form><p id="profile-result" role="status">${esc(profileResult)}</p></div></div>`;
+ <form data-form="password">${field('current','Aktuelles Passwort','current-password')}${field('new','Neues Passwort (mindestens 10 Zeichen)','new-password')}${field('repeat','Neues Passwort wiederholen','new-password')}<button class="ghost">${icon('lock')}Passwort ändern</button></form><p id="profile-result" role="status">${esc(profileResult)}</p></div></div>${powerSettings()}`;
 }
 // Gleicht vorhandene Elemente an und ändert nur, was sich wirklich unterscheidet
 function patch(old,next){
@@ -206,7 +238,7 @@ function patch(old,next){
  });
  while(old.childNodes.length>wanted.length)old.lastChild.remove();
 }
-let profileResult='';
+let profileResult='',powerResult='',copiedAt=0;
 const views={games:home,detail,host:hostView,settings};
 function render(navigate=true){
  if(page==='login'){if(navigate)app.innerHTML=loginView()}
@@ -233,6 +265,16 @@ const forms={
    accept(data);loggedIn=true;profileResult='';go('games',undefined,'replaceState');
   }catch(e){error.textContent=e.message;form.password.select()}
  },
+ async power(form,values){
+  try{
+   accept(await api('power',{host:values.host,port:Number(values.port),user:values.user,webhook:values.webhook}));
+   powerResult='Gespeichert.';
+  }catch(e){
+   if(e.silent)return;
+   powerResult=e.message;
+  }
+  render(false);
+ },
  async password(form,values){
   if(values.new!==values.repeat){profileResult='Die neuen Passwörter stimmen nicht überein.';return render(false)}
   try{
@@ -258,12 +300,17 @@ app.addEventListener('click',async e=>{
  const d=button.dataset;
  if(d.page==='logout'){
   try{await api('logout',{});leave()}catch(error){if(!error.silent)notice(error.message,true)}
- }else if(d.page){profileResult='';go(d.page)}
+ }else if(d.page){profileResult='';powerResult='';go(d.page)}
  else if(d.game)go('detail',d.game);
  else if(d.toggle){
   const enabled=button.getAttribute('aria-checked')!=='true';
   update(d.toggle==='*'?'demo':'games/'+d.toggle,{enabled});
  }else if(d.action)ask(current().servers.find(s=>s.id===Number(d.server)),d.action);
+ else if(d.power==='copy'){
+  const text=power.authorized;
+  try{await navigator.clipboard.writeText(text);copiedAt=Date.now();render(false);setTimeout(()=>render(false),2100)}
+  catch{getSelection().selectAllChildren(document.querySelector('#power-key'))}
+ }else if(d.power)askPower(d.power);
 });
 dialog.addEventListener('click',e=>{
  const answer=e.target.closest('button')?.dataset.answer;

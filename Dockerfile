@@ -1,6 +1,10 @@
 FROM php:8.4-apache
 
-RUN docker-php-ext-install pdo_mysql
+# openssh-client: NodeDeck fährt den Gameserver-Rechner per SSH herunter (siehe README)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-client \
+ && rm -rf /var/lib/apt/lists/* \
+ && docker-php-ext-install pdo_mysql
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/nodedeck.ini
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
