@@ -27,7 +27,7 @@ final class Panel
             ];
         }
         $host = Db::row('SELECT cpu, ram, ram_total, disk, disk_total, net FROM host WHERE updated_at > ?', [time() - self::AGENT_TIMEOUT]);
-        return ['user' => $user['username'], 'games' => $games, 'host' => $host];
+        return ['user' => $user['username'], 'games' => $games, 'host' => $host, 'power' => Power::state()];
     }
 
     private static function server(array $row): array

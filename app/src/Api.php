@@ -53,6 +53,14 @@ final class Api
                 Panel::enable($m[1], (self::input()['enabled'] ?? null) === true);
             } elseif ($path === 'demo') {
                 Panel::enableDemo((self::input()['enabled'] ?? null) === true);
+            } elseif ($path === 'power') {
+                Power::save(self::input());
+            } elseif ($path === 'power/shutdown') {
+                Power::shutdown();
+            } elseif ($path === 'power/start') {
+                Power::start();
+            } elseif ($path === 'power/hostkey') {
+                Power::forgetHostKey();
             } elseif (!in_array($path, ['login', 'password'], true)) {
                 throw new ApiError(404, 'Diese Adresse gibt es nicht.');
             }

@@ -1,0 +1,17 @@
+CREATE TABLE power (
+  id TINYINT PRIMARY KEY,
+  host VARCHAR(253) NOT NULL DEFAULT '',
+  port INT UNSIGNED NOT NULL DEFAULT 22,
+  ssh_user VARCHAR(32) NOT NULL DEFAULT '',
+  webhook VARCHAR(500) NOT NULL DEFAULT '',
+  private_key TEXT NULL,
+  public_key VARCHAR(255) NULL,
+  host_key TEXT NULL,
+  action VARCHAR(10) NULL,
+  action_at BIGINT NULL,
+  error VARCHAR(500) NULL,
+  online BOOLEAN NULL,
+  checked_at DOUBLE NULL
+);
+
+INSERT INTO power (id) VALUES (1)
